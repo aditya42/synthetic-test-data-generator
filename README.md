@@ -4,6 +4,23 @@ A full-stack Quality Engineering platform for generating **realistic but synthet
 
 The platform is **deterministic by default** for CI stability. An optional LLM enrichment path can generate more semantically realistic records, but it is wrapped with input PII screening, structured JSON output, schema validation, and output PII screening.
 
+## Banking fixtures
+
+Use Node 22.13+ or Node 24 and run `npm ci && npm run build` first. All amounts are integer INR paise. The optional language model is never used by this workflow.
+
+```bash
+node scripts/bank.mjs provision sprint-1 42 10
+node scripts/bank.mjs verify sprint-1
+# Keep only evidence.json for review before cleanup.
+node scripts/bank.mjs cleanup sprint-1
+```
+
+A run owns two SQLite files in `.bank-lab/<run>/`. The customer database and attached ledger commit together. The generator checks every customer link, payment leg and closing balance. Reusing a run with different parameters fails. Cleanup empties both databases for that run and removes the evidence file. It does not securely erase storage.
+
+The default seed creates 10 customers, 10 accounts, 40 payment attempts, 32 posted transactions and 64 journal entries. CI uploads only the reconciled counts and digest used by the [banking gate](https://github.com/aditya42/devsecops-security-quality-gates). Local databases contain fictional identifiers and stay out of Git.
+
+With the API running, preview linked masked records using `curl --json '{"seed":42,"count":10}' http://localhost:8081/api/banking/preview`. The API accepts only a non-negative 31-bit seed and a count from 2 to 500. Stable aliases retain relationships. These aliases are designed for synthetic fixtures and do not anonymize real customer data.
+
 ## Architecture
 
 ```text

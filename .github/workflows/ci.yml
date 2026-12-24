@@ -28,3 +28,26 @@ jobs:
 
       - name: Run API smoke tests
         run: npm run test:smoke
+
+      - name: Provision and reconcile synthetic banking databases
+        run: |
+          node --test tests/banking.test.mjs
+          HOST=127.0.0.1 PORT=18081 node apps/api/dist/server.js &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:18081/health
+          url=http://127.0.0.1:18081/api/banking/preview
+          curl -fsS --json '{"count":8}' "$url" | jq -e '(.accounts | length)==8 and (.payments|length)==32 and (.customers[0].phone|startswith("***"))'
+          test "$(curl -s -o /dev/null -w '%{http_code}' --json '{"count":1}' "$url")" = 400
+          node scripts/bank.mjs provision ci
+          node scripts/bank.mjs verify ci
+          mkdir -p reports
+          cp .bank-lab/ci/evidence.json reports/bank.json
+      - name: Clear isolated banking records
+        if: always()
+        run: node scripts/bank.mjs cleanup ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banking-evidence
+          path: reports/bank.json
+          if-no-files-found: error

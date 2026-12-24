@@ -1,4 +1,5 @@
 import './config.js';
+import { generateBank, masked } from './banking.js';
 import express from 'express';
 import http from 'node:http';
 import cors from 'cors';
@@ -37,6 +38,19 @@ app.get('/ready', async (_req, res) => {
     database,
     llmConfigured: Boolean(config.openAiApiKey)
   });
+});
+
+app.post('/api/banking/preview', (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).some(k => !['seed', 'count'].includes(k))) {
+    return res.status(400).json({error: 'Use only seed and count'});
+  }
+  try {
+    return res.set('Cache-Control', 'no-store').json(masked(generateBank(body.seed, body.count)));
+  } catch {
+    return res.status(400).json({error: 'Invalid banking parameters'});
+  }
 });
 
 app.use('/api/generate', generateRouter);
